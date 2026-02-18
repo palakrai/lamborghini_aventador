@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stream Processor Dashboard</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            padding: 20px;
+        }
+        .container { max-width: 1400px; margin: 0 auto; }
+        h1 { margin-bottom: 30px; color: #60a5fa; }
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .metric-card {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 20px;
+            text-align: center;
+        }
+        .metric-value {
+            font-size: 32px;
+            font-weight: bold;
+            color: #60a5fa;
+            margin: 10px 0;
+        }
+        .metric-label {
+            color: #94a3b8;
+            font-size: 14px;
+            text-transform: uppercase;
+        }
+        .section {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .section h2 {
+            color: #60a5fa;
+            margin-bottom: 15px;
+            font-size: 18px;
+        }
+        .watermark-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 10px;
+        }
+        .watermark-item {
+            background: #0f172a;
+            padding: 10px;
+            border-radius: 4px;
+            border: 1px solid #334155;
+        }
+        .watermark-partition {
+            font-weight: bold;
+            color: #60a5fa;
+        }
+        .watermark-time {
+            font-size: 12px;
+            color: #94a3b8;
+            margin-top: 5px;
+        }
+        .events-list {
+            max-height: 500px;
+            overflow-y: auto;
+        }
+        .event-item {
+            background: #0f172a;
+            padding: 12px;
+            margin-bottom: 8px;
+            border-radius: 4px;
+            border-left: 3px solid;
+            font-size: 13px;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .event-item:hover { background: #1a2744; }
+        .event-click { border-color: #34d399; }
+        .event-page_view { border-color: #60a5fa; }
+        .event-attributed { border-color: #fbbf24; }
+        .event-late { border-color: #f87171; }
+        .event-out-of-order { border-color: #f97316; }
+        .event-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 5px;
+        }
+        .event-type {
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+        .event-time {
+            color: #94a3b8;
+            font-size: 11px;
+        }
+        .event-details {
+            color: #cbd5e1;
+            font-size: 12px;
+        }
+        .badge {
+            display: inline-block;
+            font-size: 10px;
+            font-weight: bold;
+            padding: 2px 6px;
+            border-radius: 3px;
+            margin-left: 8px;
+            text-transform: uppercase;
+        }
+        .badge-out-of-order { background: #f97316; color: #fff; }
+        .badge-late { background: #f87171; color: #fff; }
+        .badge-attributed { background: #fbbf24; color: #000; }
+        .status-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        .status-active { background: #34d399; }
+        .status-inactive { background: #64748b; }
+
+        /* Event Inspector (expanded detail panel) */
+        .event-inspector {
+            margin-top: 10px;
+            padding: 10px;
+            background: #162032;
+            border-radius: 4px;
+            border: 1px solid #334155;
+            font-size: 12px;
+        }
+        .inspector-title {
+            color: #60a5fa;
+            font-weight: bold;
+            margin-bottom: 6px;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .inspector-row {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 3px;
+        }
+        .inspector-key { color: #94a3b8; min-width: 120px; }
+        .inspector-val { color: #e2e8f0; word-break: break-all; }
+
+        /* Attribution Timeline */
+        .timeline-item {
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 6px;
+            padding: 12px 16px;
+            margin-bottom: 10px;
+        }
+        .timeline-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            flex-wrap: wrap;
+        }
+        .tl-click { color: #34d399; font-weight: bold; }
+        .tl-arrow { color: #475569; }
+        .tl-window { color: #94a3b8; font-size: 11px; }
+        .tl-pv { color: #60a5fa; font-weight: bold; }
+        .tl-result { color: #fbbf24; font-weight: bold; }
+        .tl-null { color: #64748b; font-style: italic; }
+        .tl-user { color: #a78bfa; font-size: 11px; margin-top: 4px; }
+
+        /* Legend */
+        .legend {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+            font-size: 12px;
+            align-items: center;
+        }
+        .legend-item { display: flex; align-items: center; gap: 6px; }
+        .legend-dot {
+            width: 10px; height: 10px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        function formatTime(iso) {
+            if (!iso) return '—';
+            try { return new Date(iso).toLocaleTimeString(); } catch { return iso; }
+        }
+
+        function EventInspector({ event }) {
+            return (
+                <div className="event-inspector">
+                    <div className="inspector-title">🔍 Event Inspector</div>
+                    {event.userId && (
+                        <div className="inspector-row">
+                            <span className="inspector-key">User ID</span>
+                            <span className="inspector-val">{event.userId}</span>
+                        </div>
+                    )}
+                    <div className="inspector-row">
+                        <span className="inspector-key">Event Type</span>
+                        <span className="inspector-val">{event.eventType}</span>
+                    </div>
+                    <div className="inspector-row">
+                        <span className="inspector-key">Event Time</span>
+                        <span className="inspector-val">{new Date(event.eventTime).toISOString()}</span>
+                    </div>
+                    <div className="inspector-row">
+                        <span className="inspector-key">Processing Time</span>
+                        <span className="inspector-val">{new Date(event.processingTime).toISOString()}</span>
+                    </div>
+                    <div className="inspector-row">
+                        <span className="inspector-key">Out-of-Order</span>
+                        <span className="inspector-val">{event.outOfOrder ? '⚡ YES' : 'No'}</span>
+                    </div>
+                    {event.metadata && Object.entries(event.metadata).map(([k, v]) => (
+                        <div key={k} className="inspector-row">
+                            <span className="inspector-key">{k}</span>
+                            <span className="inspector-val">{String(v)}</span>
+                        </div>
+                    ))}
+                </div>
+            );
+        }
+
+        function EventItem({ event }) {
+            const [expanded, setExpanded] = useState(false);
+            const isOutOfOrder = event.outOfOrder && event.eventType === 'click';
+            const className = `event-item ${isOutOfOrder ? 'event-out-of-order' : 'event-' + event.eventType}`;
+
+            return (
+                <div className={className} onClick={() => setExpanded(e => !e)}>
+                    <div className="event-header">
+                        <span>
+                            <span className={`status-indicator status-${event.eventType === 'late' ? 'inactive' : 'active'}`}></span>
+                            <span className="event-type">{event.eventType}</span>
+                            {isOutOfOrder && <span className="badge badge-out-of-order">⚡ out-of-order</span>}
+                            {event.eventType === 'late' && <span className="badge badge-late">dropped</span>}
+                            {event.eventType === 'attributed' && <span className="badge badge-attributed">✓ attributed</span>}
+                        </span>
+                        <span className="event-time">
+                            {formatTime(event.processingTime)} {expanded ? '▲' : '▼'}
+                        </span>
+                    </div>
+                    <div className="event-details">
+                        {event.userId && `User: ${event.userId} | `}
+                        Event Time: {formatTime(event.eventTime)}
+                        {event.metadata && Object.entries(event.metadata).slice(0, 3).map(([key, value]) => (
+                            <span key={key}> | {key}: {String(value)}</span>
+                        ))}
+                    </div>
+                    {expanded && <EventInspector event={event} />}
+                </div>
+            );
+        }
+
+        function AttributionTimeline({ events }) {
+            // Build timeline entries from attributed events
+            const attributed = (events || []).filter(e => e.eventType === 'attributed');
+            if (attributed.length === 0) {
+                return <div style={{color: '#94a3b8'}}>No attributed outputs yet</div>;
+            }
+
+            return attributed.slice(0, 10).map((ev, idx) => {
+                const meta = ev.metadata || {};
+                const hasAttribution = meta.attributedClickId && meta.attributedClickId !== 'null';
+                const pvTime = formatTime(ev.eventTime);
+                const procTime = formatTime(ev.processingTime);
+
+                return (
+                    <div key={idx} className="timeline-item">
+                        <div className="timeline-row">
+                            {hasAttribution ? (
+                                <>
+                                    <span className="tl-click">● Ad Click</span>
+                                    <span className="tl-arrow">──── ≤30 min window ────▶</span>
+                                    <span className="tl-pv">● Page View</span>
+                                    <span className="tl-arrow">→</span>
+                                    <span className="tl-result">✓ {meta.attributedCampaignId}</span>
+                                </>
+                            ) : (
+                                <>
+                                    <span className="tl-null">No click in window</span>
+                                    <span className="tl-arrow">──────────────────────▶</span>
+                                    <span className="tl-pv">● Page View</span>
+                                    <span className="tl-arrow">→</span>
+                                    <span className="tl-null">null attribution</span>
+                                </>
+                            )}
+                        </div>
+                        <div className="tl-user">
+                            User: {ev.userId} | Page View ID: {meta.pageViewId} | Event Time: {pvTime} | Processed: {procTime}
+                            {hasAttribution && ` | Click: ${meta.attributedClickId}`}
+                        </div>
+                    </div>
+                );
+            });
+        }
+
+        function Legend() {
+            const items = [
+                { color: '#34d399', label: 'Ad Click' },
+                { color: '#f97316', label: 'Out-of-Order Click' },
+                { color: '#60a5fa', label: 'Page View' },
+                { color: '#fbbf24', label: 'Attributed Output' },
+                { color: '#f87171', label: 'Late / Dropped' },
+            ];
+            return (
+                <div className="legend">
+                    <span style={{color: '#94a3b8', fontSize: '12px'}}>Legend:</span>
+                    {items.map(item => (
+                        <div key={item.label} className="legend-item">
+                            <div className="legend-dot" style={{background: item.color}}></div>
+                            <span style={{color: '#cbd5e1'}}>{item.label}</span>
+                        </div>
+                    ))}
+                    <span style={{color: '#64748b', fontSize: '11px', marginLeft: 'auto'}}>Click any event to inspect ▼</span>
+                </div>
+            );
+        }
+
+        function Dashboard() {
+            const [metrics, setMetrics] = useState(null);
+            const [error, setError] = useState(null);
+
+            useEffect(() => {
+                const fetchMetrics = async () => {
+                    try {
+                        const response = await fetch('http://localhost:8080/api/dashboard/metrics');
+                        if (!response.ok) throw new Error('Failed to fetch metrics');
+                        const data = await response.json();
+                        setMetrics(data);
+                        setError(null);
+                    } catch (err) {
+                        setError(err.message);
+                    }
+                };
+
+                fetchMetrics();
+                const interval = setInterval(fetchMetrics, 2000);
+                return () => clearInterval(interval);
+            }, []);
+
+            if (error) {
+                return (
+                    <div className="container">
+                        <h1>Stream Processor Dashboard</h1>
+                        <div className="section">
+                            <p style={{color: '#f87171'}}>Error: {error}</p>
+                            <p style={{color: '#94a3b8', marginTop: '10px'}}>
+                                Make sure the Spring Boot application is running on port 8080
+                            </p>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (!metrics) {
+                return (
+                    <div className="container">
+                        <h1>Stream Processor Dashboard</h1>
+                        <div className="section">
+                            <p>Loading metrics...</p>
+                        </div>
+                    </div>
+                );
+            }
+
+            const outOfOrderCount = (metrics.recentEvents || []).filter(e => e.outOfOrder).length;
+
+            return (
+                <div className="container">
+                    <h1>🚀 Stream Processor Dashboard</h1>
+
+                    <div className="metrics-grid">
+                        <div className="metric-card">
+                            <div className="metric-label">Clicks Processed</div>
+                            <div className="metric-value">{metrics.totalClicksProcessed.toLocaleString()}</div>
+                        </div>
+                        <div className="metric-card">
+                            <div className="metric-label">Page Views Processed</div>
+                            <div className="metric-value">{metrics.totalPageViewsProcessed.toLocaleString()}</div>
+                        </div>
+                        <div className="metric-card">
+                            <div className="metric-label">Attributed Outputs</div>
+                            <div className="metric-value">{metrics.totalAttributedOutputs.toLocaleString()}</div>
+                        </div>
+                        <div className="metric-card">
+                            <div className="metric-label">Late Events Dropped</div>
+                            <div className="metric-value" style={{color: '#f87171'}}>
+                                {metrics.totalLateEventsDropped.toLocaleString()}
+                            </div>
+                        </div>
+                        <div className="metric-card">
+                            <div className="metric-label">Out-of-Order (recent)</div>
+                            <div className="metric-value" style={{color: '#f97316'}}>
+                                {outOfOrderCount.toLocaleString()}
+                            </div>
+                        </div>
+                        <div className="metric-card">
+                            <div className="metric-label">Click State Size</div>
+                            <div className="metric-value">{metrics.currentClickStateSize.toLocaleString()}</div>
+                        </div>
+                    </div>
+
+                    <div className="section">
+                        <h2>📊 Watermarks by Partition</h2>
+                        <div className="watermark-list">
+                            {Object.entries(metrics.watermarks || {}).map(([partition, info]) => (
+                                <div key={partition} className="watermark-item">
+                                    <div className="watermark-partition">Partition {partition}</div>
+                                    <div className="watermark-time">
+                                        {new Date(info.watermark).toLocaleTimeString()}
+                                    </div>
+                                    <div className="watermark-time" style={{fontSize: '10px', marginTop: '3px'}}>
+                                        Lateness: {info.allowedLatenessMinutes}m
+                                    </div>
+                                </div>
+                            ))}
+                            {Object.keys(metrics.watermarks || {}).length === 0 && (
+                                <div style={{color: '#94a3b8'}}>No watermarks yet</div>
+                            )}
+                        </div>
+                    </div>
+
+                    <div className="section">
+                        <h2>📈 Partition Lag (ms)</h2>
+                        <div className="watermark-list">
+                            {Object.entries(metrics.partitionLag || {}).map(([partition, lag]) => (
+                                <div key={partition} className="watermark-item">
+                                    <div className="watermark-partition">Partition {partition}</div>
+                                    <div className="watermark-time">{lag} ms</div>
+                                </div>
+                            ))}
+                            {Object.keys(metrics.partitionLag || {}).length === 0 && (
+                                <div style={{color: '#94a3b8'}}>No lag data yet</div>
+                            )}
+                        </div>
+                    </div>
+
+                    <div className="section">
+                        <h2>⏱ Attribution Timeline</h2>
+                        <p style={{color: '#94a3b8', fontSize: '12px', marginBottom: '12px'}}>
+                            Causal chain: ad click → 30-min attribution window → page view → output
+                        </p>
+                        <AttributionTimeline events={metrics.recentEvents} />
+                    </div>
+
+                    <div className="section">
+                        <h2>🔄 Recent Events</h2>
+                        <Legend />
+                        <div className="events-list">
+                            {metrics.recentEvents && metrics.recentEvents.length > 0 ? (
+                                metrics.recentEvents.map((event, idx) => (
+                                    <EventItem key={idx} event={event} />
+                                ))
+                            ) : (
+                                <div style={{color: '#94a3b8'}}>No events yet</div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        ReactDOM.render(<Dashboard />, document.getElementById('root'));
+    </script>
+</body>
+</html>

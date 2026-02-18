@@ -1,0 +1,17 @@
+.git
+.gitignore
+.vscode
+.devcontainer
+.qodo
+
+# Build/runtime artifacts
+target
+logs
+output
+
+# Python/demo artifacts
+__pycache__
+*.pyc
+
+# Docs/assets not needed at runtime
+*.png

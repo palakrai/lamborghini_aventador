@@ -1,0 +1,16 @@
+target/
+build/
+out/
+.idea/
+.vscode/
+*.iml
+.DS_Store
+*.log
+logs/
+.env
+.env.*
+__pycache__/
+*.pyc
+output/
+.devcontainer/
+
