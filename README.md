@@ -32,6 +32,7 @@ Record-level flow: late check, durable staging, buffering, watermark-safe emit, 
 - Watermark: per partition, monotonic, with stream-aware tracking (`click` and `page_view`) to avoid cross-topic false-late drops.
 - Emit strategy: page views are buffered and emitted when watermark-safe.
 - Late data policy: drop + log (no DLQ in this version).
+- Partitioning assumption: both topics are keyed by `user_id` and use compatible partitioning, so related click/page-view events land on the same partition id.
 
 ## Output Schema
 
@@ -147,7 +148,7 @@ mvn spring-boot:run -Dspring-boot.run.profiles=dashboard-only
 ### 1) Stream Join + Out-of-Order Handling ✓
 
 - **Out-of-order events**: Handled via per-partition watermarks (`WatermarkTracker`)
-- **Configurable allowed lateness**: Set via `watermark.allowed-lateness-minutes` (default: 2 minutes, max: 15 minutes supported)
+- **Configurable allowed lateness**: Set via `watermark.allowed-lateness-minutes` (default: 2 minutes)
 - **Emit strategy**: Emit-once when watermark-safe (page views buffered until `event_time <= watermark`)
 - **Edge cases handled**:
   - ✓ Click arrives after page_view within lateness: `handlesOutOfOrderClickArrivalWithinLateness` test
@@ -255,3 +256,8 @@ See `dashboard/README.md` for more details.
 ---
 
 
+
+## Repository Notes
+
+- The evaluated production solution is the Java implementation under `src/main/java`.
+- `data_generator.py` is a helper script used to produce test events into Kafka.
