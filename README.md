@@ -19,7 +19,7 @@ For each `page_view`, attribute the most recent `ad_click` for the same `user_id
 
 ## Diagrams
 
-![Overall Architecture Diagram](overall_flow_diagram.png)
+![Overall Architecture Diagram](overall.png)
 System-level flow: ingestion, join engine, persistent state, output sink, and ack path.
 
 ![Event Lifecycle Diagram](event_flow.png)
